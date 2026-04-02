@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   Button,
   Card,
+  Checkbox,
   Col,
   Input,
   Modal,
@@ -158,6 +159,12 @@ const ListdaoSoak: React.FC = () => {
   const [proofTimeoutMinutesText, setProofTimeoutMinutesText] = useState("2");
   const proofTimeoutMinutesRef = useRef(proofTimeoutMinutesText);
   proofTimeoutMinutesRef.current = proofTimeoutMinutesText;
+
+  const [soakPresetSelection, setSoakPresetSelection] = useState<string[]>(() =>
+    LISTDAO_SOAK_PRESETS.map((p) => p.presetName)
+  );
+  const soakPresetSelectionRef = useRef(soakPresetSelection);
+  soakPresetSelectionRef.current = soakPresetSelection;
 
   const proofTimeoutPreviewMs = useMemo(
     () => parseMinutesToTimeoutMs(proofTimeoutMinutesText),
@@ -336,17 +343,19 @@ const ListdaoSoak: React.FC = () => {
 
   const runLoop = useCallback(async () => {
     const haltSet = parseHaltCodes(haltOnCodesTextRef.current);
+    const selected = new Set(soakPresetSelectionRef.current);
+    const presetIndicesForCycle = LISTDAO_SOAK_PRESETS.map((p, i) =>
+      selected.has(p.presetName) ? i : -1
+    ).filter((i) => i >= 0);
 
     stopRef.current = false;
     setIsRunning(true);
     try {
       while (!stopRef.current) {
         let proofsThisCycle = 0;
-        for (
-          let presetIndex = 0;
-          presetIndex < LISTDAO_SOAK_PRESETS.length;
-          presetIndex++
-        ) {
+        const expectedThisCycle = presetIndicesForCycle.length;
+        if (expectedThisCycle === 0) break;
+        for (const presetIndex of presetIndicesForCycle) {
           if (stopRef.current) break;
           const row = await executeProofForPreset(
             presetIndex,
@@ -362,7 +371,7 @@ const ListdaoSoak: React.FC = () => {
             await delayUntilGapOrStop(PROOF_GAP_MS, () => stopRef.current);
           }
         }
-        if (proofsThisCycle === LISTDAO_SOAK_PRESETS.length) {
+        if (proofsThisCycle === expectedThisCycle) {
           setCompletedRounds((c) => c + 1);
           roundRef.current += 1;
         }
@@ -568,7 +577,8 @@ const ListdaoSoak: React.FC = () => {
     sdkReady &&
     extensionDetected &&
     !isRunning &&
-    !initError;
+    !initError &&
+    soakPresetSelection.length > 0;
 
   return (
     <div className="pageListdaoSoak">
@@ -580,11 +590,12 @@ const ListdaoSoak: React.FC = () => {
         ListDAO continuous proof test
       </Typography.Title>
       <Typography.Paragraph type="secondary">
-        Runs the five listdao templates in order (proxytls), then repeats until
-        you stop. Uses <code>VITE_APP_ID</code> / <code>VITE_APP_SECRET</code>{" "}
-        and <code>zktls.sign</code> like the main test app. Stop applies after
-        the current proof finishes. After each proof (success or failure), waits{" "}
-        {PROOF_GAP_MS / 1000}s before the next; Stop can shorten that wait.
+        Runs the checked listdao templates in list order (proxytls), then
+        repeats until you stop. Uses <code>VITE_APP_ID</code> /{" "}
+        <code>VITE_APP_SECRET</code> and <code>zktls.sign</code> like the main
+        test app. Stop applies after the current proof finishes. After each
+        proof (success or failure), waits {PROOF_GAP_MS / 1000}s before the
+        next; Stop can shorten that wait.
       </Typography.Paragraph>
 
       {initError && (
@@ -603,48 +614,61 @@ const ListdaoSoak: React.FC = () => {
 
       <div className="pageListdaoSoak__presets">
         <Typography.Text strong>Templates</Typography.Text>
-        <ul className="pageListdaoSoak__presetList">
-          {LISTDAO_SOAK_PRESETS.map((p, presetIndex) => {
-            const st = singleTryByPreset[p.presetName];
-            const tryLoading = st?.loading ?? false;
-            const tryRow = st?.row ?? null;
-            return (
-              <li key={p.presetName} className="pageListdaoSoak__presetRow">
-                <span className="pageListdaoSoak__presetMain">
-                  <code>{p.presetName}</code> —{" "}
-                  <span className="pageListdaoSoak__tid">
-                    {p.templateId || "(missing env)"}
-                  </span>
-                </span>
-                <Space size="small" className="pageListdaoSoak__presetActions">
-                  <Button
-                    type="primary"
-                    size="small"
-                    loading={tryLoading}
-                    disabled={
-                      !canTrySingle || (singleTryBusy && !tryLoading)
-                    }
-                    onClick={() => void onTryPreset(presetIndex)}
-                  >
-                    Try
-                  </Button>
-                  {tryRow && !tryLoading ? (
+        <Typography.Paragraph type="secondary" className="pageListdaoSoak__presetRunHint">
+          Check which templates are included in the continuous run (Start). All
+          are selected by default; Try one-off proof still works for any row.
+        </Typography.Paragraph>
+        <Checkbox.Group
+          value={soakPresetSelection}
+          onChange={(v) => setSoakPresetSelection(v as string[])}
+          disabled={isRunning}
+          className="pageListdaoSoak__presetCheckboxGroup"
+        >
+          <ul className="pageListdaoSoak__presetList">
+            {LISTDAO_SOAK_PRESETS.map((p, presetIndex) => {
+              const st = singleTryByPreset[p.presetName];
+              const tryLoading = st?.loading ?? false;
+              const tryRow = st?.row ?? null;
+              return (
+                <li key={p.presetName} className="pageListdaoSoak__presetRow">
+                  <Checkbox value={p.presetName} className="pageListdaoSoak__presetRunCheckbox">
+                    <span className="pageListdaoSoak__presetMain">
+                      <code>{p.presetName}</code> —{" "}
+                      <span className="pageListdaoSoak__tid">
+                        {p.templateId || "(missing env)"}
+                      </span>
+                    </span>
+                  </Checkbox>
+                  <Space size="small" className="pageListdaoSoak__presetActions">
                     <Button
-                      type="link"
+                      type="primary"
                       size="small"
-                      className="pageListdaoSoak__presetDetailsLink"
-                      onClick={() =>
-                        openSingleTryDetail(tryRow, p.presetName)
+                      loading={tryLoading}
+                      disabled={
+                        !canTrySingle || (singleTryBusy && !tryLoading)
                       }
+                      onClick={() => void onTryPreset(presetIndex)}
                     >
-                      Details
+                      Try
                     </Button>
-                  ) : null}
-                </Space>
-              </li>
-            );
-          })}
-        </ul>
+                    {tryRow && !tryLoading ? (
+                      <Button
+                        type="link"
+                        size="small"
+                        className="pageListdaoSoak__presetDetailsLink"
+                        onClick={() =>
+                          openSingleTryDetail(tryRow, p.presetName)
+                        }
+                      >
+                        Details
+                      </Button>
+                    ) : null}
+                  </Space>
+                </li>
+              );
+            })}
+          </ul>
+        </Checkbox.Group>
       </div>
 
       <div className="pageListdaoSoak__haltCodes">
