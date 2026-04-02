@@ -1,0 +1,72 @@
+{
+  "generated_at": "2026-03-19T03:14:55.182Z",
+  "selected_candidate_index": 0,
+  "websiteIcon": "https://abs.twimg.com/responsive-web/client-web/icon-ios.77d25eba.png",
+  "target": {
+    "field_name": "xScreenName",
+    "field_type": "string",
+    "hint_value": "oSuperOrange",
+    "ownership_mode": "current_user"
+  },
+  "source": {
+    "source_type": "network_json",
+    "source_url": "https://x.com/home",
+    "entry_url": "https://x.com/home",
+    "request_method": "GET",
+    "request_url_pattern": "https://api.x.com/1.1/account/settings.json",
+    "operation_name": "settings.json"
+  },
+  "field": {
+    "json_path": "$.screen_name",
+    "dom_selector": null,
+    "dom_xpath": null,
+    "dom_item_xpath": null,
+    "value_attribute": null,
+    "sample_value": "oSuperOrange"
+  },
+  "stability": {
+    "score": 125,
+    "reasons": [
+      "exact value match",
+      "shallow path",
+      "matches current-user endpoint",
+      "noisy collection endpoint",
+      "entity-like endpoint"
+    ]
+  },
+  "alternatives": [
+    {
+      "index": 1,
+      "source_url": "https://x.com/home",
+      "website_icon": "https://abs.twimg.com/responsive-web/client-web/icon-ios.77d25eba.png",
+      "request_method": "POST",
+      "request_url_pattern": "https://proxsee.pscp.tv/api/v2/loginTwitterToken",
+      "operation_name": "loginTwitterToken",
+      "json_path": "$.user.twitter_screen_name",
+      "sample_value": "oSuperOrange",
+      "score": 110
+    },
+    {
+      "index": 2,
+      "request_method": "POST",
+      "request_url_pattern": "https://proxsee.pscp.tv/api/v2/loginTwitterToken",
+      "json_path": "$.user.username",
+      "sample_value": "oSuperOrange",
+      "score": 110
+    },
+    {
+      "index": 3,
+      "request_method": "GET",
+      "request_url_pattern": "https://x.com/i/api/graphql/graphql/*/DelegatedAccountListQuery",
+      "operation_name": "DelegatedAccountListQuery",
+      "json_path": "$.data.viewer_v2.list_delegation_groups[0].handle.result.core.screen_name",
+      "sample_value": "oSuperOrange",
+      "score": 93
+    }
+  ],
+  "notes": [
+    "Observed request: https://api.x.com/1.1/account/settings.json?include_ext_sharing_audiospaces_listening_data_with_followers=true&include_mention_filter=true&include_nsfw_user_flag=true&include_nsfw_admin_flag=true&include_ranked_timeline=true&include_alt_text_compose=true&include_ext_dm_av_call_settings=true&ext=ssoConnections&include_country_code=true&include_ext_dm_nsfw_media_filter=true",
+    "Observed while on page: https://x.com/home",
+    "Evidence file: responses/0005_settings.json.json"
+  ]
+}
